@@ -1,0 +1,13 @@
+[package]
+name = "tworm"
+version = "0.1.0"
+edition = "2024"
+authors = ["lostbombus <288975058+lostbombus@users.noreply.github.com>"]
+license = "GPL-3.0-or-later"
+
+[dependencies]
+color-eyre = "0.6.5"
+crossterm = "0.29.0"
+itertools = "0.14.0"
+rand = "0.10.1"
+ratatui = "0.30.1"

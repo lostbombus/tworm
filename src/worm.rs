@@ -1,0 +1,138 @@
+use rand::RngExt;
+use ratatui::{
+    self,
+    buffer::Buffer,
+    layout::{Constraint, Layout, Rect},
+    style::Color,
+    widgets::Widget,
+    widgets::canvas::{Canvas, Rectangle},
+};
+use std::collections::VecDeque;
+
+#[derive(Debug)]
+pub enum Dir {
+    U,
+    D,
+    L,
+    R,
+}
+
+#[derive(Debug)]
+pub enum Encounter {
+    Segment(f64, f64),
+    Food(f64, f64),
+}
+
+#[derive(Debug)]
+pub struct Worm {
+    dir: Dir,
+    segments: VecDeque<(f64, f64)>,
+    foods: Vec<(f64, f64)>,
+    fed: bool,
+}
+
+impl Worm {
+    pub fn new(dir: Dir, pos: (f64, f64)) -> Self {
+        Self {
+            dir,
+            segments: vec![pos].into(),
+            foods: Vec::new(),
+            fed: false,
+        }
+    }
+
+    pub fn set_dir(&mut self, dir: Dir) {
+        self.dir = dir;
+    }
+
+    pub fn add_food(&mut self, region: (f64, f64)) {
+        let mut rng = rand::rng();
+        let pos = loop {
+            let c: f64 = rng.random::<f64>() * (region.1 / 2.0);
+            let r: f64 = rng.random::<f64>() * region.0;
+            let p = (c.round() * 2.0, r.round());
+
+            if !self.segments.contains(&p) {
+                break p;
+            }
+        };
+        self.foods.push(pos);
+    }
+
+    pub fn eat_food(&mut self, food: (f64, f64)) {
+        self.foods = self
+            .foods
+            .clone()
+            .into_iter()
+            .filter(|d| *d != food)
+            .collect();
+        self.fed = true;
+    }
+
+    pub fn step(&mut self) {
+        let d = 1.0;
+        let (x0, y0) = self.segments.front().expect("Segments should be non-empty");
+        let new = match self.dir {
+            Dir::L => (x0 - d - d, *y0),
+            Dir::R => (x0 + d + d, *y0),
+            Dir::D => (*x0, y0 - d),
+            Dir::U => (*x0, y0 + d),
+        };
+        self.segments.push_front(new);
+        if self.fed {
+            self.fed = false;
+        } else {
+            let _ = self.segments.pop_back();
+        }
+    }
+
+    pub fn check_encounter(&self) -> Option<Encounter> {
+        for segment in self.segments.range(1..) {
+            if segment == self.segments.front().expect("Segments should not be empty") {
+                return Some(Encounter::Segment(segment.0, segment.1));
+            }
+        }
+        for food in &self.foods {
+            if food == self.segments.front().expect("Segments should not be empty") {
+                return Some(Encounter::Food(food.0, food.1));
+            }
+        }
+        None
+    }
+}
+
+impl Default for Worm {
+    fn default() -> Self {
+        Self::new(Dir::U, (0.0, 0.0))
+    }
+}
+
+impl Widget for &Worm {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        Canvas::default()
+            .x_bounds([0.0, f64::from(area.width)])
+            .y_bounds([0.0, f64::from(area.height)])
+            .paint(|ctx| {
+                ctx.layer();
+                for food in &self.foods {
+                    ctx.draw(&Rectangle {
+                        x: food.0,
+                        y: food.1,
+                        width: 2.0,
+                        height: 1.0,
+                        color: Color::Green,
+                    });
+                }
+                for segment in &self.segments {
+                    ctx.draw(&Rectangle {
+                        x: segment.0,
+                        y: segment.1,
+                        width: 2.0,
+                        height: 1.0,
+                        color: Color::Rgb(194, 129, 105),
+                    });
+                }
+            })
+            .render(area, buf);
+    }
+}

@@ -17,6 +17,8 @@ pub struct Tui {
     worm: Worm,
     screen: (f64, f64),
     points: u32,
+    next_dir: Option<Dir>,
+    paused: bool
 }
 
 impl Tui {
@@ -27,13 +29,16 @@ impl Tui {
             worm: Worm::default(),
             screen: (0.0, 0.0),
             points: 0,
+            next_dir: None,
+            paused: false,
         }
     }
 
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> Result<()> {
         let (cols, rows) = size()?;
-        self.screen = (f64::from(rows), f64::from(cols));
-        self.worm.add_food(self.screen);
+        self.screen = (f64::from(rows) - 1.0, f64::from(cols) - 1.0);
+        self.worm.boundary(self.screen);
+        self.worm.add_food();
         while !self.exit {
             terminal.draw(|frame| self.draw(frame))?;
             self.handle_events().wrap_err("handle_events failed")?;
@@ -45,18 +50,28 @@ impl Tui {
     fn worm_update(&mut self) {
         if let Some(encounter) = self.worm.check_encounter() {
             match encounter {
-                Encounter::Segment(_, _) => unimplemented!("Game over! {} points!", self.points),
+                Encounter::Boundary(_) | Encounter::Segment(_, _)
+                    => self.game_over(),
                 Encounter::Food(x, y) => {
                     self.points += 1;
                     self.worm.eat_food((x, y));
-                    self.worm.add_food(self.screen);
+                    self.worm.add_food();
                 }
             }
         }
     }
 
+    fn game_over(&mut self) {
+        unimplemented!("Game over! {} points!", self.points);
+    }
+
     fn exit(&mut self) {
         self.exit = true;
+    }
+
+    fn pause(&mut self) {
+        self.paused = !self.paused;
+        self.next_dir = None;
     }
 
     fn draw(&self, frame: &mut Frame) {
@@ -71,17 +86,27 @@ impl Tui {
         match key_event.code {
             KeyCode::Char('q') => {
                 self.exit();
-            }
-            KeyCode::Up => self.worm.set_dir(Dir::U),
-            KeyCode::Left => self.worm.set_dir(Dir::L),
-            KeyCode::Right => self.worm.set_dir(Dir::R),
-            KeyCode::Down => self.worm.set_dir(Dir::D),
+            },
+            KeyCode::Char(' ') => {
+                self.pause();
+            },
+            KeyCode::Up => { self.next_dir = Some(Dir::U); },
+            KeyCode::Left => { self.next_dir = Some(Dir::L); },
+            KeyCode::Right => { self.next_dir = Some(Dir::R); },
+            KeyCode::Down => { self.next_dir = Some(Dir::D); },
 
             _ => {}
         }
     }
 
     fn handle_tick_event(&mut self, _elapsed: Duration) {
+        if self.paused {
+            return
+        }
+        if let Some(dir) = self.next_dir {
+            self.worm.set_dir(dir);
+            self.next_dir = None;
+        }
         self.worm.step();
     }
 

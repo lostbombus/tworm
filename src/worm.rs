@@ -9,7 +9,7 @@ use ratatui::{
 };
 use std::collections::VecDeque;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum Dir {
     U,
     D,
@@ -21,6 +21,7 @@ pub enum Dir {
 pub enum Encounter {
     Segment(f64, f64),
     Food(f64, f64),
+    Boundary(Dir),
 }
 
 #[derive(Debug)]
@@ -29,6 +30,7 @@ pub struct Worm {
     segments: VecDeque<(f64, f64)>,
     foods: Vec<(f64, f64)>,
     fed: bool,
+    boundary: (f64, f64),
 }
 
 impl Worm {
@@ -38,14 +40,27 @@ impl Worm {
             segments: vec![pos].into(),
             foods: Vec::new(),
             fed: false,
+            boundary: (0.0, 0.0),
         }
     }
 
     pub fn set_dir(&mut self, dir: Dir) {
+        match (dir, self.dir) {
+            (Dir::U, Dir::D) |
+            (Dir::D, Dir::U) |
+            (Dir::L, Dir::R) |
+            (Dir::R, Dir::L) => { return; }
+            _ => {}
+        }
         self.dir = dir;
     }
 
-    pub fn add_food(&mut self, region: (f64, f64)) {
+    pub fn boundary(&mut self, b: (f64,f64)) {
+        self.boundary = b;
+    }
+
+    pub fn add_food(&mut self) {
+        let region = self.boundary;
         let mut rng = rand::rng();
         let pos = loop {
             let c: f64 = rng.random::<f64>() * (region.1 / 2.0);
@@ -87,6 +102,13 @@ impl Worm {
     }
 
     pub fn check_encounter(&self) -> Option<Encounter> {
+        match self.segments.front().expect("Segments should not be empty") {
+            (_,y) if *y < 0.0 => { return Some(Encounter::Boundary(Dir::D)); },
+            (_,y) if *y > self.boundary.0 => { return Some(Encounter::Boundary(Dir::U)); },
+            (x,_) if *x < 0.0 => { return Some(Encounter::Boundary(Dir::L)); },
+            (x,_) if *x > self.boundary.1 => { return Some(Encounter::Boundary(Dir::R)); },
+            _ => {},
+        }
         for segment in self.segments.range(1..) {
             if segment == self.segments.front().expect("Segments should not be empty") {
                 return Some(Encounter::Segment(segment.0, segment.1));

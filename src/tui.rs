@@ -56,6 +56,7 @@ impl Tui {
                     self.points += 1;
                     self.worm.eat_food((x, y));
                     self.worm.add_food();
+                    self.worm.display_score(self.points);
                 }
             }
         }

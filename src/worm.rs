@@ -31,6 +31,7 @@ pub struct Worm {
     foods: Vec<(f64, f64)>,
     fed: bool,
     boundary: (f64, f64),
+    score_display: Option<u32>,
 }
 
 impl Worm {
@@ -41,6 +42,7 @@ impl Worm {
             foods: Vec::new(),
             fed: false,
             boundary: (0.0, 0.0),
+            score_display: None,
         }
     }
 
@@ -60,7 +62,7 @@ impl Worm {
     }
 
     pub fn add_food(&mut self) {
-        let region = self.boundary;
+        let region = (self.boundary.0 - 1.0, self.boundary.1 - 1.0);
         let mut rng = rand::rng();
         let pos = loop {
             let c: f64 = rng.random::<f64>() * (region.1 / 2.0);
@@ -84,6 +86,14 @@ impl Worm {
         self.fed = true;
     }
 
+    pub fn display_score(&mut self, score: u32) {
+        self.score_display = Some(score);
+    }
+
+    pub fn hide_score(&mut self) {
+        self.score_display = None;
+    }
+
     pub fn step(&mut self) {
         let d = 1.0;
         let (x0, y0) = self.segments.front().expect("Segments should be non-empty");
@@ -104,9 +114,9 @@ impl Worm {
     pub fn check_encounter(&self) -> Option<Encounter> {
         match self.segments.front().expect("Segments should not be empty") {
             (_,y) if *y < 0.0 => { return Some(Encounter::Boundary(Dir::D)); },
-            (_,y) if *y > self.boundary.0 => { return Some(Encounter::Boundary(Dir::U)); },
+            (_,y) if *y >= self.boundary.0 => { return Some(Encounter::Boundary(Dir::U)); },
             (x,_) if *x < 0.0 => { return Some(Encounter::Boundary(Dir::L)); },
-            (x,_) if *x > self.boundary.1 => { return Some(Encounter::Boundary(Dir::R)); },
+            (x,_) if *x >= self.boundary.1 => { return Some(Encounter::Boundary(Dir::R)); },
             _ => {},
         }
         for segment in self.segments.range(1..) {
@@ -136,6 +146,13 @@ impl Widget for &Worm {
             .y_bounds([0.0, f64::from(area.height)])
             .paint(|ctx| {
                 ctx.layer();
+                ctx.draw(&Rectangle {
+                    x: 0.0,
+                    y: 0.0,
+                    width: self.boundary.1,
+                    height: self.boundary.0,
+                    color: Color::White,
+                });
                 for food in &self.foods {
                     ctx.draw(&Rectangle {
                         x: food.0,
@@ -153,6 +170,10 @@ impl Widget for &Worm {
                         height: 1.0,
                         color: Color::Rgb(194, 129, 105),
                     });
+                }
+
+                if let Some(score) = self.score_display {
+                    ctx.print(5.0, self.boundary.0, format!("Score: {score}"));
                 }
             })
             .render(area, buf);

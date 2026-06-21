@@ -12,8 +12,10 @@ pub enum Event {
 
 #[derive(Debug)]
 pub struct EventHandler {
+    #[expect(dead_code)]
     sender: mpsc::Sender<Event>,
     receiver: mpsc::Receiver<Event>,
+    #[expect(dead_code)]
     handler: thread::JoinHandle<()>,
 }
 

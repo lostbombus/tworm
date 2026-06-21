@@ -6,6 +6,7 @@ authors = ["lostbombus <288975058+lostbombus@users.noreply.github.com>"]
 license = "GPL-3.0-or-later"
 
 [dependencies]
+clap = { version = "4.6.1", features = ["derive"] }
 color-eyre = "0.6.5"
 crossterm = "0.29.0"
 itertools = "0.14.0"

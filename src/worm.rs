@@ -2,7 +2,7 @@ use rand::RngExt;
 use ratatui::{
     self,
     buffer::Buffer,
-    layout::{Constraint, Layout, Rect},
+    layout::{Rect},
     style::Color,
     widgets::Widget,
     widgets::canvas::{Canvas, Rectangle},
@@ -34,11 +34,51 @@ pub struct Worm {
     score_display: Option<u32>,
 }
 
-impl Worm {
-    pub fn new(dir: Dir, pos: (f64, f64)) -> Self {
+pub struct WormInit {
+    pub num_segments: u32,
+    pub dir: Dir,
+    pub pos: (f64, f64),
+}
+
+impl Default for WormInit {
+    fn default() -> Self {
         Self {
-            dir,
-            segments: vec![pos].into(),
+            num_segments: 1,
+            dir: Dir::U,
+            pos: (0.0, 0.0)
+        }
+    }
+}
+
+impl WormInit {
+    pub fn segments(&self) -> Vec<(f64,f64)> {
+        let offset = match self.dir {
+            Dir::R => (-1.0, 0.0),
+            Dir::L => (1.0, 0.0),
+            Dir::D => (0.0, 1.0),
+            Dir::U => (0.0, -1.0)
+        };
+
+        let mut segments = vec![self.pos];
+
+        for i in 1..self.num_segments {
+            let i = f64::from(i);
+            let s = (self.pos.0 + i * 2.0 * offset.0, self.pos.1 + i * offset.1);
+            segments.push(s);
+        }
+
+        segments
+    }
+}
+
+
+
+
+impl Worm {
+    pub fn new(init: &WormInit) -> Self {
+        Self {
+            dir: init.dir,
+            segments: init.segments().into(),
             foods: Vec::new(),
             fed: false,
             boundary: (0.0, 0.0),
@@ -130,12 +170,6 @@ impl Worm {
             }
         }
         None
-    }
-}
-
-impl Default for Worm {
-    fn default() -> Self {
-        Self::new(Dir::U, (0.0, 0.0))
     }
 }
 

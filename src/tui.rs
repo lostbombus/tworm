@@ -8,7 +8,7 @@ use crossterm::{
 use ratatui::{self, DefaultTerminal, Frame};
 use std::time::Duration;
 
-use crate::worm::{Dir, Encounter, Worm};
+use crate::worm::{Dir, Encounter, Worm, WormInit};
 
 #[derive(Debug)]
 pub struct Tui {
@@ -22,11 +22,11 @@ pub struct Tui {
 }
 
 impl Tui {
-    pub fn new() -> Self {
+    pub fn new(worminit: &WormInit) -> Self {
         Self {
             event_handler: EventHandler::new(150),
             exit: false,
-            worm: Worm::default(),
+            worm: Worm::new(worminit),
             screen: (0.0, 0.0),
             points: 0,
             next_dir: None,
@@ -121,10 +121,10 @@ impl Tui {
     }
 }
 
-pub fn run() -> Result<()> {
+pub fn run(worminit: &WormInit) -> Result<()> {
     color_eyre::install()?;
     let mut terminal = ratatui::init();
-    let tui_result = Tui::new().run(&mut terminal);
+    let tui_result = Tui::new(worminit).run(&mut terminal);
     ratatui::restore();
     tui_result
 }
